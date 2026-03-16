@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Qarshi 3-son texnikumi</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <style>
+        :root { --primary: #1e3c72; --orange: #e67e22; --green: #27ae60; --bg: #f4f7f6; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: var(--bg); }
+        .header { background: linear-gradient(135deg, var(--primary), #2a5298); color: white; padding: 45px 20px; text-align: center; }
+        .stat-banner { display: flex; justify-content: center; gap: 20px; background: white; padding: 15px 30px; margin: -25px auto 25px; width: fit-content; border-radius: 50px; box-shadow: 0 8px 25px rgba(0,0,0,0.1); position: relative; z-index: 10; flex-wrap: wrap; }
+        .stat-item { text-align: center; min-width: 100px; }
+        .stat-item span { display: block; color: var(--primary); font-size: 26px; font-weight: bold; }
+        
+        nav { background: #34495e; padding: 15px; text-align: center; position: sticky; top: 0; z-index: 1000; }
+        nav a { color: white; margin: 0 15px; text-decoration: none; font-weight: bold; cursor: pointer; text-transform: uppercase; font-size: 14px; }
+        
+        .container { padding: 20px; max-width: 1200px; margin: auto; }
+        .hidden { display: none; }
+        
+        .admin-box { background: white; padding: 25px; border-radius: 15px; border-top: 5px solid var(--orange); box-shadow: 0 5px 15px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        input, textarea { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; }
+        button { background: var(--green); color: white; border: none; padding: 12px; cursor: pointer; border-radius: 8px; width: 100%; font-weight: bold; }
+        
+        .info-card { background: white; padding: 25px; border-radius: 20px; margin-bottom: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+        .list-item { background: #f8f9fa; padding: 12px 18px; border-radius: 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; border-left: 5px solid var(--primary); }
+        
+        .admin-btns { display: flex; gap: 5px; }
+        .btn-s { padding: 5px 10px; border-radius: 5px; font-size: 14px; color: white; border: none; cursor: pointer; transition: 0.3s; }
+        .btn-s:hover { opacity: 0.8; }
+        
+        .display-area { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 25px; }
+        .item-card { background: white; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.08); margin-bottom: 20px; }
+        .item-card img { width: 100%; height: auto; }
+        
+        .map-wrapper { width: 100%; border-radius: 20px; overflow: hidden; height: 450px; background: #eee; margin-top: 15px; }
+        /* Xarita iframe'ni to'liq qoplashi uchun */
+        .map-wrapper iframe { width: 100% !important; height: 100% !important; border: 0; }
+        
+        .post-admin-controls { display: flex; border-top: 1px solid #eee; }
+        .post-admin-controls button { border-radius: 0; flex: 1; padding: 10px; font-size: 13px; }
+        
+        /* Tahrirlash rejimida rasm prevyusi */
+        #postImgPreview { max-width: 100%; max-height: 200px; margin-top: 10px; border-radius: 8px; display: none; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Qarshi shahar 3-son texnikumi</h1>
+</div>
+
+<div class="stat-banner">
+    <div class="stat-item">O'qituvchilar <span id="count-tea">0</span></div>
+    <div class="stat-item">O'quvchilar <span id="count-stu">0</span></div>
+</div>
+
+<nav>
+    <a onclick="showSection('home')">🏠 Bosh sahifa</a>
+    <a onclick="showSection('info')">ℹ️ Ma'lumotlar</a>
+    <a id="adminLink" onclick="showSection('login')" style="color:#f1c40f">⚙️ Admin</a>
+    <a id="logoutBtn" onclick="logout()" class="hidden" style="color:#ff4757">🚪 Chiqish</a>
+</nav>
+
+<div class="container">
+    <div id="homeSection">
+        <div id="mainDisplay" class="display-area"></div>
+    </div>
+
+    <div id="infoSection" class="hidden">
+        <div class="info-card">
+            <h2 style="color: var(--primary);">📞 Aloqa raqamlari</h2>
+            <div id="dispPhones"></div>
+        </div>
+        <div class="info-card">
+            <h2 style="color: var(--primary);">🎓 Yo'nalishlar</h2>
+            <div id="dispBranches"></div>
+        </div>
+        <div class="info-card">
+            <h2 style="color: var(--primary);">👥 Hodimlar va Lavozimlar</h2>
+            <div id="dispStaff"></div>
+        </div>
+        <div class="info-card">
+            <h2 style="color: var(--primary);">📍 Bizning manzil</h2>
+            <div id="mapContainer" class="map-wrapper">
+                <p style="text-align:center; padding: 20px; color: #888;">Xarita yuklanmoqda...</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="loginSection" class="hidden">
+        <div style="max-width: 350px; margin: 50px auto; background: white; padding: 30px; border-radius: 20px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
+            <h3>Admin Tizimiga Kirish</h3>
+            <input type="password" id="adminPass" placeholder="Maxfiy parolni kiriting">
+            <button onclick="checkPass()" style="background: var(--primary);">Kirish</button>
+        </div>
+    </div>
+
+    <div id="adminSection" class="hidden">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+            <div class="admin-box">
+                <h3>📊 Statistika</h3>
+                <input type="number" id="inpTea" placeholder="O'qituvchilar soni">
+                <input type="number" id="inpStu" placeholder="O'quvchilar soni">
+                <button onclick="updateStats()">Statistikani yangilash</button>
+            </div>
+            <div class="admin-box">
+                <h3>➕ Ma'lumot qo'shish</h3>
+                <input type="text" id="newPhone" placeholder="Yangi telefon raqami">
+                <button onclick="addItem('phones', 'newPhone')">Telefon qo'shish</button>
+                <hr>
+                <input type="text" id="newBranch" placeholder="Yangi yo'nalish">
+                <button onclick="addItem('branches', 'newBranch')">Yo'nalish qo'shish</button>
+                <hr>
+                <input type="text" id="newStaff" placeholder="Ism va Lavozim">
+                <button onclick="addItem('staff', 'newStaff')">Hodim qo'shish</button>
+            </div>
+            <div class="admin-box">
+                <h3>📰 Xarita va Yangilik</h3>
+                <textarea id="inpMap" placeholder="Google Maps iframe kodi"></textarea>
+                <button onclick="updateMap()" style="background:#34495e">Xaritani saqlash</button>
+                <hr>
+                <textarea id="postText" placeholder="Yangilik matni..."></textarea>
+                <input type="file" id="postImg" accept="image/*" onchange="previewImage(this)">
+                <img id="postImgPreview" src="" alt="Rasm prevyusi">
+                <button onclick="savePost()" id="postBtn" style="background:var(--orange)">E'lon qilish</button>
+                <button onclick="cancelPostEdit()" id="cancelPostEditBtn" class="hidden" style="background:#888; margin-top: 5px;">Bekor qilish</button>
+            </div>
+        </div>
+        <h3 style="margin-top: 30px;">Yangiliklar boshqaruvi (Admin):</h3>
+        <div id="adminPosts" class="display-area"></div>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyCiBUkEiYTLo4vlssE-LI3I13NyArxrWkc",
+        authDomain: "flutter-ai-playground-56d9c.firebaseapp.com",
+        databaseURL: "https://flutter-ai-playground-56d9c-default-rtdb.firebaseio.com",
+        projectId: "flutter-ai-playground-56d9c",
+        storageBucket: "flutter-ai-playground-56d9c.firebasestorage.app",
+        messagingSenderId: "73758757825",
+        appId: "1:73758757825:web:41bac6e2ce4b7b407a1540"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    let state = { posts: [], branches: [], staff: [], phones: [], extra: { tea: 0, stu: 0, map: '' } };
+    let isLogged = false;
+    let editingPostId = null; // Tahrirlanayotgan post IDsi
+    let currentEditingPostImg = null; // Tahrirlanayotgan postning mavjud rasmi
+
+    db.ref('texnikum_v4_data').on('value', (s) => { 
+        if(s.val()) { 
+            state = s.val(); 
+            render(); 
+        } 
+    });
+
+    function showSection(s) {
+        ['home', 'info', 'login', 'admin'].forEach(x => document.getElementById(x+'Section').classList.add('hidden'));
+        document.getElementById(s+'Section').classList.remove('hidden');
+    }
+
+    function checkPass() {
+        if(document.getElementById('adminPass').value === "7767") {
+            isLogged = true;
+            document.getElementById('adminLink').classList.add('hidden');
+            document.getElementById('logoutBtn').classList.remove('hidden');
+            showSection('admin');
+            document.getElementById('adminPass').value = "";
+            render();
+        } else { alert("Parol xato!"); }
+    }
+
+    function logout() {
+        isLogged = false;
+        document.getElementById('adminLink').classList.remove('hidden');
+        document.getElementById('logoutBtn').classList.add('hidden');
+        showSection('home');
+        render();
+    }
+
+    function sync() { db.ref('texnikum_v4_data').set(state); }
+
+    function addItem(type, inpId) {
+        const v = document.getElementById(inpId).value;
+        if(!v) return;
+        if(!state[type]) state[type] = [];
+        state[type].push({ id: Date.now(), name: v });
+        document.getElementById(inpId).value = "";
+        sync();
+    }
+
+    function deleteItem(type, id) {
+        if(!isLogged) return;
+        if(confirm("Haqiqatan ham o'chirmoqchimisiz?")) {
+            if(type === 'posts') state.posts = state.posts.filter(i => i.id !== id);
+            else state[type] = state[type].filter(i => i.id !== id);
+            sync();
+        }
+    }
+
+    function editItem(type, id) {
+        if(!isLogged) return;
+        const list = (type === 'posts') ? state.posts : state[type];
+        const item = list.find(i => i.id === id);
+        
+        const oldVal = (type === 'posts') ? item.content : item.name;
+        const newVal = prompt("Yangi qiymatni kiriting:", oldVal);
+        
+        if(newVal !== null && newVal.trim() !== "") {
+            if(type === 'posts') item.content = newVal;
+            else item.name = newVal;
+            sync();
+        }
+    }
+
+    function updateStats() {
+        if(!state.extra) state.extra = {};
+        state.extra.tea = document.getElementById('inpTea').value || state.extra.tea;
+        state.extra.stu = document.getElementById('inpStu').value || state.extra.stu;
+        sync(); alert("Statistika yangilandi!");
+    }
+
+    function updateMap() {
+        if(!state.extra) state.extra = {};
+        state.extra.map = document.getElementById('inpMap').value;
+        sync(); alert("Xarita kodi saqlandi!");
+    }
+
+    // Rasm tanlanganda prevyu ko'rsatish
+    function previewImage(input) {
+        const preview = document.getElementById('postImgPreview');
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                preview.src = e.target.result;
+                preview.style.display = 'block';
+            }
+            reader.readAsDataURL(input.files[0]);
+        } else {
+            preview.src = "";
+            preview.style.display = 'none';
+        }
+    }
+
+    // Postni tahrirlashni boshlash
+    function startEditPost(id) {
+        if(!isLogged) return;
+        const post = state.posts.find(p => p.id === id);
+        document.getElementById('postText').value = post.content;
+        
+        const preview = document.getElementById('postImgPreview');
+        if(post.src) {
+            preview.src = post.src;
+            preview.style.display = 'block';
+            currentEditingPostImg = post.src; // Mavjud rasmni saqlab qolish
+        } else {
+            preview.src = "";
+            preview.style.display = 'none';
+            currentEditingPostImg = null;
+        }
+
+        editingPostId = id;
+        document.getElementById('postBtn').innerText = "Postni saqlash";
+        document.getElementById('cancelPostEditBtn').classList.remove('hidden');
+        window.scrollTo(0, document.querySelector('.admin-box:last-child').offsetTop);
+    }
+
+    // Tahrirlashni bekor qilish
+    function cancelPostEdit() {
+        editingPostId = null;
+        currentEditingPostImg = null;
+        document.getElementById('postText').value = "";
+        document.getElementById('postImg').value = "";
+        document.getElementById('postImgPreview').style.display = 'none';
+        document.getElementById('postBtn').innerText = "E'lon qilish";
+        document.getElementById('cancelPostEditBtn').classList.add('hidden');
+    }
+
+    function savePost() {
+        const txt = document.getElementById('postText').value;
+        const file = document.getElementById('postImg').files[0];
+        
+        // Agar tahrirlanayotgan bo'lsa va yangi fayl tanlanmagan bo'lsa, eski rasmni qoldirish
+        if(editingPostId && !file && !txt && !currentEditingPostImg) return alert("Matn yoki rasm kiriting!");
+        // Yangi post bo'lsa
+        if(!editingPostId && !txt && !file) return alert("Matn yoki rasm kiriting!");
+
+        if(file) {
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = () => { finalizePost(txt, reader.result); };
+        } else {
+            // Agar tahrirlash bo'lsa, mavjud rasmni yuborish, bo'lmasa null
+            finalizePost(txt, editingPostId ? currentEditingPostImg : null);
+        }
+    }
+
+    function finalizePost(t, img) {
+        if(!state.posts) state.posts = [];
+
+        if(editingPostId) {
+            // Tahrirlash mantiqi
+            const idx = state.posts.findIndex(p => p.id === editingPostId);
+            state.posts[idx].content = t;
+            state.posts[idx].src = img; // Yangi rasm yoki eski rasm (currentEditingPostImg)
+            editingPostId = null;
+            currentEditingPostImg = null;
+            document.getElementById('postBtn').innerText = "E'lon qilish";
+            document.getElementById('cancelPostEditBtn').classList.add('hidden');
+        } else {
+            // Yangi post qo'shish mantiqi
+            state.posts.push({ id: Date.now(), content: t, src: img });
+        }
+
+        document.getElementById('postText').value = "";
+        document.getElementById('postImg').value = "";
+        document.getElementById('postImgPreview').style.display = 'none';
+        sync();
+    }
+
+    function render() {
+        // Statistika
+        document.getElementById('count-tea').innerText = state.extra?.tea || 0;
+        document.getElementById('count-stu').innerText = state.extra?.stu || 0;
+        
+        // Xarita (Mustaqil render)
+        const mapCont = document.getElementById('mapContainer');
+        if(state.extra?.map) {
+            // Faqat o'zgargandagina iframe'ni yangilash (miltillashni oldini olish)
+            if (mapCont.getAttribute('data-map-code') !== state.extra.map) {
+                mapCont.innerHTML = state.extra.map;
+                mapCont.setAttribute('data-map-code', state.extra.map);
+            }
+        } else {
+            mapCont.innerHTML = '<p style="text-align:center; padding: 20px; color: #888;">Xarita o\'rnatilmagan</p>';
+            mapCont.removeAttribute('data-map-code');
+        }
+
+        // Ro'yxatlar (Telefon, Yo'nalish, Hodimlar)
+        const sections = [
+            { id: 'dispPhones', data: state.phones, type: 'phones' },
+            { id: 'dispBranches', data: state.branches, type: 'branches' },
+            { id: 'dispStaff', data: state.staff, type: 'staff' }
+        ];
+
+        sections.forEach(s => {
+            const el = document.getElementById(s.id);
+            if (!el) return;
+            el.innerHTML = "";
+            if(s.data) {
+                s.data.forEach(item => {
+                    el.innerHTML += `
+                        <div class="list-item">
+                            <span>${item.name}</span>
+                            ${isLogged ? `
+                                <div class="admin-btns">
+                                    <button class="btn-s" style="background:#f39c12" onclick="editItem('${s.type}', ${item.id})">✏️</button>
+                                    <button class="btn-s" style="background:#ff4757" onclick="deleteItem('${s.type}', ${item.id})">🗑</button>
+                                </div>
+                            ` : ''}
+                        </div>`;
+                });
+            }
+        });
+
+        // Postlar (Bosh sahifa va Admin bo'limi uchun)
+        const main = document.getElementById('mainDisplay');
+        const admP = document.getElementById('adminPosts');
+        if (!main) return;
+        main.innerHTML = ""; 
+        if(admP) admP.innerHTML = "";
+
+        if(state.posts) {
+            [...state.posts].reverse().forEach(p => {
+                const cardHtml = `
+                    <div class="item-card">
+                        ${p.src ? `<img src="${p.src}">` : ''}
+                        <div style="padding:15px; font-size: 16px;">${p.content}</div>
+                        ${isLogged ? `
+                            <div class="post-admin-controls">
+                                <button onclick="startEditPost(${p.id})" style="background:#f39c12; color:white;">✏️ Tahrirlash</button>
+                                <button onclick="deleteItem('posts', ${p.id})" style="background:#ff4757; color:white;">🗑 O'chirish</button>
+                            </div>
+                        ` : ''}
+                    </div>`;
+                main.innerHTML += cardHtml;
+                if(isLogged && admP) admP.innerHTML += cardHtml;
+            });
+        }
+    }
+</script>
+</body>
+</html>
